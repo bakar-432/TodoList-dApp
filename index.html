@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>✅ Todo List dApp</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f8; margin: 30px; text-align: center; }
+    h2 { color: #333; }
+    input, button { margin: 5px; padding: 8px; border-radius: 5px; border: 1px solid #ccc; }
+    button { background-color: #007bff; color: white; cursor: pointer; }
+    button:hover { background-color: #0056b3; }
+    ul { list-style: none; padding: 0; margin-top: 20px; }
+    li { background: white; border: 1px solid #ddd; border-radius: 8px; margin: 5px auto; padding: 10px; width: 60%; }
+  </style>
+</head>
+<body>
+  <h2>✅ My Todo List (on Blockchain)</h2>
+  <button onclick="connectWallet()">Connect Wallet</button><br>
+  <input id="taskInput" placeholder="Enter new task..." size="40" />
+  <button onclick="addTask()">Add Task</button>
+
+  <h3>📝 Tasks</h3>
+  <ul id="taskList"></ul>
+
+  <script>
+    const contractAddress = "0x3C1B5209915362cc20521BD9739FBf9a4aD6d5C5";
+    const contractABI = [
+      "function addTask(string _text)",
+      "function toggleTask(uint _index)",
+      "function getTaskCount() view returns (uint)",
+      "function getTask(uint _index) view returns (string, bool)"
+    ];
+
+    let provider, signer, contract;
+
+    async function connectWallet() {
+      if (!window.ethereum) {
+        alert("Please install MetaMask first!");
+        return;
+      }
+
+      try {
+        provider = new ethers.providers.Web3Provider(window.ethereum);
+        await provider.send("eth_requestAccounts", []);
+        signer = provider.getSigner();
+        contract = new ethers.Contract(contractAddress, contractABI, signer);
+        alert("✅ Wallet connected!");
+        loadTasks(); // Load tasks immediately after connecting
+      } catch (err) {
+        console.error("Wallet connection error:", err);
+        alert("❌ Failed to connect wallet. Check console.");
+      }
+    }
+
+    async function addTask() {
+      if (!contract) return alert("Connect your wallet first!");
+      const taskText = document.getElementById("taskInput").value;
+      if (!taskText) return alert("Enter a task first!");
+
+      try {
+        const tx = await contract.addTask(taskText);
+        await tx.wait();
+        document.getElementById("taskInput").value = "";
+        alert("✅ Task added!");
+        loadTasks();
+      } catch (err) {
+        console.error("Failed to add task:", err);
+        alert("❌ Failed to add task. Check console.");
+      }
+    }
+
+    async function toggleTask(index) {
+      if (!contract) return alert("Connect your wallet first!");
+      try {
+        const tx = await contract.toggleTask(index);
+        await tx.wait();
+        alert("🔁 Task status updated!");
+        loadTasks();
+      } catch (err) {
+        console.error("Failed to toggle task:", err);
+        alert("❌ Failed to toggle task. Check console.");
+      }
+    }
+
+    async function loadTasks() {
+      if (!contract) return;
+      try {
+        const count = await contract.getTaskCount();
+        const list = document.getElementById("taskList");
+        list.innerHTML = "";
+
+        for (let i = 0; i < count; i++) {
+          const [text, completed] = await contract.getTask(i);
+          const item = document.createElement("li");
+          item.innerHTML = `${completed ? "✅" : "🕓"} ${text} 
+            <button onclick="toggleTask(${i})">Toggle</button>`;
+          list.appendChild(item);
+        }
+      } catch (err) {
+        console.error("Failed to load tasks:", err);
+      }
+    }
+  </script>
+</body>
+</html>
